@@ -1,0 +1,6 @@
+{
+  "name": "Songmonkeytz Radio",
+  "description": "Songmonkeytz Radio Station — your personal internet radio booth to air your own music and phone audio files as MP3.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

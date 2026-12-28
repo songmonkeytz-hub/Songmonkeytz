@@ -1,0 +1,394 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Security Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidHttpsUrlOrEmpty(url) {
+      return url is string && url.size() <= 500 && (url == '' || url.matches('^https://[^\\s]+$'));
+    }
+
+    function isValidCoverTheme(theme) {
+      return theme is string && theme in ['AMBER', 'MIDNIGHT', 'NEON', 'SLATE'];
+    }
+
+    function isValidVisibility(vis) {
+      return vis is string && vis in ['PUBLIC', 'PRIVATE'];
+    }
+
+    function stationExists(stationId) {
+      return exists(/databases/$(database)/documents/stations/$(stationId));
+    }
+
+    function stationHostId(stationId) {
+      return get(/databases/$(database)/documents/stations/$(stationId)).data.hostId;
+    }
+
+    // --- Entity Validators ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['userId', 'displayName', 'activeStationId', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['userId', 'displayName', 'activeStationId', 'createdAt', 'updatedAt']) &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.activeStationId is string && data.activeStationId.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidStation(data) {
+      return data.keys().hasAll([
+               'hostId', 'hostName', 'name', 'tagline', 'genre', 'frequency',
+               'visibility', 'onAir', 'nowPlayingTrackId', 'nowPlayingTitle',
+               'nowPlayingArtist', 'nowPlayingAudioUrl', 'nowPlayingSubmittedBy',
+               'nowPlayingNote', 'nowPlayingCoverTheme', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'hostId', 'hostName', 'name', 'tagline', 'genre', 'frequency',
+               'visibility', 'onAir', 'nowPlayingTrackId', 'nowPlayingTitle',
+               'nowPlayingArtist', 'nowPlayingAudioUrl', 'nowPlayingSubmittedBy',
+               'nowPlayingNote', 'nowPlayingCoverTheme', 'apkDownloadUrl', 'createdAt', 'updatedAt'
+             ]) &&
+             data.hostId is string && data.hostId.size() >= 1 && data.hostId.size() <= 128 &&
+             data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 60 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.tagline is string && data.tagline.size() <= 140 &&
+             data.genre is string && data.genre.size() >= 1 && data.genre.size() <= 40 &&
+             data.frequency is string && data.frequency.size() >= 1 && data.frequency.size() <= 20 &&
+             isValidVisibility(data.visibility) &&
+             data.onAir is bool &&
+             data.nowPlayingTrackId is string && data.nowPlayingTrackId.size() <= 128 &&
+             data.nowPlayingTitle is string && data.nowPlayingTitle.size() <= 100 &&
+             data.nowPlayingArtist is string && data.nowPlayingArtist.size() <= 80 &&
+             isValidHttpsUrlOrEmpty(data.nowPlayingAudioUrl) &&
+             data.nowPlayingSubmittedBy is string && data.nowPlayingSubmittedBy.size() <= 60 &&
+             data.nowPlayingNote is string && data.nowPlayingNote.size() <= 200 &&
+             isValidCoverTheme(data.nowPlayingCoverTheme) &&
+             (!('apkDownloadUrl' in data) || isValidHttpsUrlOrEmpty(data.apkDownloadUrl)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidStationTrack(data) {
+      return data.keys().hasAll([
+               'stationId', 'hostId', 'visibility', 'title', 'artist', 'genre',
+               'audioUrl', 'localSource', 'durationSec', 'sourceType',
+               'submittedByName', 'submittedByUid', 'dedicationNote', 'queueStatus',
+               'coverTheme', 'sortOrder', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'stationId', 'hostId', 'visibility', 'title', 'artist', 'genre',
+               'audioUrl', 'localSource', 'durationSec', 'sourceType',
+               'submittedByName', 'submittedByUid', 'dedicationNote', 'queueStatus',
+               'coverTheme', 'sortOrder', 'createdAt', 'updatedAt'
+             ]) &&
+             data.stationId is string && isValidId(data.stationId) &&
+             data.hostId is string && data.hostId.size() >= 1 && data.hostId.size() <= 128 &&
+             isValidVisibility(data.visibility) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.artist is string && data.artist.size() >= 1 && data.artist.size() <= 80 &&
+             data.genre is string && data.genre.size() <= 40 &&
+             isValidHttpsUrlOrEmpty(data.audioUrl) &&
+             data.localSource is bool &&
+             data.durationSec is int && data.durationSec >= 0 && data.durationSec <= 14400 &&
+             data.sourceType is string && data.sourceType in ['DJ_OWN', 'LISTENER_SUBMITTED'] &&
+             data.submittedByName is string && data.submittedByName.size() >= 1 && data.submittedByName.size() <= 60 &&
+             data.submittedByUid is string && data.submittedByUid.size() >= 1 && data.submittedByUid.size() <= 128 &&
+             data.dedicationNote is string && data.dedicationNote.size() <= 200 &&
+             data.queueStatus is string && data.queueStatus in ['QUEUED', 'ON_AIR', 'PLAYED', 'LIBRARY'] &&
+             isValidCoverTheme(data.coverTheme) &&
+             data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSongRequest(data) {
+      return data.keys().hasAll([
+               'stationId', 'hostId', 'requesterId', 'requesterName', 'title', 'artist',
+               'genre', 'audioUrl', 'requestType', 'dedicationNote', 'status',
+               'coverTheme', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'stationId', 'hostId', 'requesterId', 'requesterName', 'title', 'artist',
+               'genre', 'audioUrl', 'requestType', 'dedicationNote', 'status',
+               'coverTheme', 'createdAt', 'updatedAt'
+             ]) &&
+             data.stationId is string && isValidId(data.stationId) &&
+             data.hostId is string && data.hostId.size() >= 1 && data.hostId.size() <= 128 &&
+             data.requesterId is string && data.requesterId.size() >= 1 && data.requesterId.size() <= 128 &&
+             data.requesterName is string && data.requesterName.size() >= 1 && data.requesterName.size() <= 60 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.artist is string && data.artist.size() >= 1 && data.artist.size() <= 80 &&
+             data.genre is string && data.genre.size() <= 40 &&
+             isValidHttpsUrlOrEmpty(data.audioUrl) &&
+             data.requestType is string && data.requestType in ['SONG_SUBMISSION', 'SONG_REQUEST'] &&
+             data.dedicationNote is string && data.dedicationNote.size() <= 240 &&
+             data.status is string && data.status in ['PENDING', 'APPROVED', 'AIRED', 'DECLINED'] &&
+             isValidCoverTheme(data.coverTheme) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidListenerPresence(data) {
+      return data.keys().hasAll([
+               'stationId', 'hostId', 'userId', 'displayName',
+               'hostSession', 'listening', 'joinedAt', 'lastSeenAt'
+             ]) &&
+             data.keys().hasOnly([
+               'stationId', 'hostId', 'userId', 'displayName',
+               'hostSession', 'listening', 'joinedAt', 'lastSeenAt'
+             ]) &&
+             data.stationId is string && isValidId(data.stationId) &&
+             data.hostId is string && data.hostId.size() >= 1 && data.hostId.size() <= 128 &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.hostSession is bool &&
+             data.listening is bool &&
+             data.joinedAt is timestamp && data.joinedAt <= request.time &&
+             data.lastSeenAt is timestamp && data.lastSeenAt <= request.time;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll([
+               'stationId', 'hostId', 'visibility', 'senderId',
+               'senderName', 'hostMessage', 'messageText', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'stationId', 'hostId', 'visibility', 'senderId',
+               'senderName', 'hostMessage', 'messageText', 'createdAt'
+             ]) &&
+             data.stationId is string && isValidId(data.stationId) &&
+             data.hostId is string && data.hostId.size() >= 1 && data.hostId.size() <= 128 &&
+             isValidVisibility(data.visibility) &&
+             data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60 &&
+             data.hostMessage is bool &&
+             data.messageText is string && data.messageText.size() >= 1 && data.messageText.size() <= 300 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if isSignedIn() && request.auth.uid == userId;
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == request.auth.uid;
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'activeStationId', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    match /stations/{stationId} {
+      allow get: if isSignedIn() &&
+                    isValidId(stationId) &&
+                    (existing().visibility == 'PUBLIC' || existing().hostId == request.auth.uid);
+      allow list: if isSignedIn() &&
+                     (existing().visibility == 'PUBLIC' || existing().hostId == request.auth.uid);
+      allow create: if isSignedIn() &&
+                       isValidId(stationId) &&
+                       isValidStation(incoming()) &&
+                       incoming().hostId == request.auth.uid;
+      allow update: if isSignedIn() &&
+                       isValidId(stationId) &&
+                       isValidStation(incoming()) &&
+                       existing().hostId == request.auth.uid &&
+                       incoming().hostId == existing().hostId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'hostName', 'name', 'tagline', 'genre', 'frequency',
+                           'visibility', 'apkDownloadUrl', 'updatedAt'
+                         ]) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'onAir', 'nowPlayingTrackId', 'nowPlayingTitle',
+                           'nowPlayingArtist', 'nowPlayingAudioUrl',
+                           'nowPlayingSubmittedBy', 'nowPlayingNote',
+                           'nowPlayingCoverTheme', 'updatedAt'
+                         ])
+                       );
+      allow delete: if isSignedIn() &&
+                       isValidId(stationId) &&
+                       existing().hostId == request.auth.uid;
+
+      match /tracks/{trackId} {
+        allow get: if isSignedIn() &&
+                      isValidId(stationId) &&
+                      isValidId(trackId) &&
+                      (existing().visibility == 'PUBLIC' || existing().hostId == request.auth.uid);
+        allow list: if isSignedIn() &&
+                       (existing().visibility == 'PUBLIC' || existing().hostId == request.auth.uid);
+        allow create: if isSignedIn() &&
+                         isValidId(stationId) &&
+                         isValidId(trackId) &&
+                         isValidStationTrack(incoming()) &&
+                         incoming().stationId == stationId &&
+                         incoming().hostId == request.auth.uid &&
+                         stationExists(stationId) &&
+                         stationHostId(stationId) == request.auth.uid;
+        allow update: if isSignedIn() &&
+                         isValidId(stationId) &&
+                         isValidId(trackId) &&
+                         isValidStationTrack(incoming()) &&
+                         existing().hostId == request.auth.uid &&
+                         incoming().hostId == existing().hostId &&
+                         incoming().stationId == existing().stationId &&
+                         incoming().submittedByUid == existing().submittedByUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'visibility', 'title', 'artist', 'genre', 'audioUrl',
+                           'localSource', 'durationSec', 'dedicationNote',
+                           'queueStatus', 'coverTheme', 'sortOrder', 'updatedAt'
+                         ]);
+        allow delete: if isSignedIn() &&
+                         isValidId(stationId) &&
+                         isValidId(trackId) &&
+                         existing().hostId == request.auth.uid;
+      }
+
+      match /requests/{requestId} {
+        allow get: if isSignedIn() &&
+                      isValidId(stationId) &&
+                      isValidId(requestId) &&
+                      (existing().hostId == request.auth.uid || existing().requesterId == request.auth.uid);
+        allow list: if isSignedIn() &&
+                       (existing().hostId == request.auth.uid || existing().requesterId == request.auth.uid);
+        allow create: if isSignedIn() &&
+                         isValidId(stationId) &&
+                         isValidId(requestId) &&
+                         isValidSongRequest(incoming()) &&
+                         incoming().stationId == stationId &&
+                         incoming().requesterId == request.auth.uid &&
+                         incoming().status == 'PENDING' &&
+                         stationExists(stationId) &&
+                         get(/databases/$(database)/documents/stations/$(stationId)).data.visibility == 'PUBLIC' &&
+                         stationHostId(stationId) == incoming().hostId;
+        allow update: if isSignedIn() &&
+                         isValidId(stationId) &&
+                         isValidId(requestId) &&
+                         isValidSongRequest(incoming()) &&
+                         incoming().stationId == existing().stationId &&
+                         incoming().hostId == existing().hostId &&
+                         incoming().requesterId == existing().requesterId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           // Action: Host moderates pending/approved request (terminal lock on AIRED/DECLINED)
+                           (
+                             existing().hostId == request.auth.uid &&
+                             existing().status in ['PENDING', 'APPROVED'] &&
+                             incoming().status in ['APPROVED', 'AIRED', 'DECLINED'] &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+                           ) ||
+                           // Action: Requester edits their own pending request
+                           (
+                             existing().requesterId == request.auth.uid &&
+                             existing().status == 'PENDING' &&
+                             incoming().status == 'PENDING' &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'requesterName', 'title', 'artist', 'genre',
+                               'audioUrl', 'requestType', 'dedicationNote',
+                               'coverTheme', 'updatedAt'
+                             ])
+                           )
+                         );
+        allow delete: if isSignedIn() &&
+                         isValidId(stationId) &&
+                         isValidId(requestId) &&
+                         (existing().hostId == request.auth.uid || existing().requesterId == request.auth.uid);
+      }
+
+      match /listeners/{listenerId} {
+        allow get: if isSignedIn() &&
+                      isValidId(stationId) &&
+                      isValidId(listenerId) &&
+                      (existing().hostId == request.auth.uid || existing().userId == request.auth.uid);
+        allow list: if isSignedIn() &&
+                       (existing().hostId == request.auth.uid || existing().userId == request.auth.uid);
+        allow create: if isSignedIn() &&
+                         isValidId(stationId) &&
+                         isValidId(listenerId) &&
+                         listenerId == request.auth.uid &&
+                         isValidListenerPresence(incoming()) &&
+                         incoming().stationId == stationId &&
+                         incoming().userId == request.auth.uid &&
+                         stationExists(stationId) &&
+                         stationHostId(stationId) == incoming().hostId &&
+                         incoming().hostSession == (incoming().hostId == request.auth.uid) &&
+                         (
+                           incoming().hostId == request.auth.uid ||
+                           get(/databases/$(database)/documents/stations/$(stationId)).data.visibility == 'PUBLIC'
+                         );
+        allow update: if isSignedIn() &&
+                         isValidId(stationId) &&
+                         isValidId(listenerId) &&
+                         listenerId == request.auth.uid &&
+                         isValidListenerPresence(incoming()) &&
+                         existing().userId == request.auth.uid &&
+                         incoming().stationId == existing().stationId &&
+                         incoming().hostId == existing().hostId &&
+                         incoming().userId == existing().userId &&
+                         incoming().hostSession == existing().hostSession &&
+                         incoming().joinedAt == existing().joinedAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'displayName', 'listening', 'lastSeenAt'
+                         ]);
+        allow delete: if isSignedIn() &&
+                         isValidId(stationId) &&
+                         isValidId(listenerId) &&
+                         (existing().userId == request.auth.uid || existing().hostId == request.auth.uid);
+      }
+
+      match /chatMessages/{messageId} {
+        allow get: if isSignedIn() &&
+                      isValidId(stationId) &&
+                      isValidId(messageId) &&
+                      (existing().visibility == 'PUBLIC' || existing().hostId == request.auth.uid || existing().senderId == request.auth.uid);
+        allow list: if isSignedIn() &&
+                       (existing().visibility == 'PUBLIC' || existing().hostId == request.auth.uid || existing().senderId == request.auth.uid);
+        allow create: if isSignedIn() &&
+                         isValidId(stationId) &&
+                         isValidId(messageId) &&
+                         isValidChatMessage(incoming()) &&
+                         incoming().stationId == stationId &&
+                         incoming().senderId == request.auth.uid &&
+                         stationExists(stationId) &&
+                         stationHostId(stationId) == incoming().hostId &&
+                         incoming().hostMessage == (incoming().hostId == request.auth.uid) &&
+                         incoming().visibility == get(/databases/$(database)/documents/stations/$(stationId)).data.visibility &&
+                         (incoming().hostId == request.auth.uid || incoming().visibility == 'PUBLIC');
+        allow update: if false;
+        allow delete: if isSignedIn() &&
+                         isValidId(stationId) &&
+                         isValidId(messageId) &&
+                         (existing().hostId == request.auth.uid || existing().senderId == request.auth.uid);
+      }
+    }
+  }
+}

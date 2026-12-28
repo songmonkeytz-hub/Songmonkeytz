@@ -1,0 +1,169 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Lightweight DJ and listener preferences scoped strictly to the authenticated user without storing PII.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the profile owner." },
+        "displayName": { "type": "string", "description": "Public DJ or listener handle (1-60 chars)." },
+        "activeStationId": { "type": "string", "description": "Last tuned or owned station document ID." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "activeStationId", "createdAt", "updatedAt"]
+    },
+    "Station": {
+      "title": "Station",
+      "description": "An internet radio station managed by a host DJ with live broadcast metadata.",
+      "type": "object",
+      "properties": {
+        "hostId": { "type": "string", "description": "Immutable Firebase Auth UID of the station host DJ." },
+        "hostName": { "type": "string", "description": "Public display name of the station host DJ." },
+        "name": { "type": "string", "description": "Station title (1-60 chars)." },
+        "tagline": { "type": "string", "description": "Short station description or show note (0-140 chars)." },
+        "genre": { "type": "string", "description": "Primary music genre or mood (1-40 chars)." },
+        "frequency": { "type": "string", "description": "Stylized station dial label (1-20 chars)." },
+        "visibility": { "type": "string", "enum": ["PUBLIC", "PRIVATE"], "description": "Whether listeners can discover and submit song requests." },
+        "onAir": { "type": "boolean", "description": "True while the station is actively broadcasting." },
+        "nowPlayingTrackId": { "type": "string", "description": "Document ID of the currently airing track, or empty string." },
+        "nowPlayingTitle": { "type": "string", "description": "Title of the track currently on air." },
+        "nowPlayingArtist": { "type": "string", "description": "Artist of the track currently on air." },
+        "nowPlayingAudioUrl": { "type": "string", "description": "Optional HTTPS stream URL of the currently airing track." },
+        "nowPlayingSubmittedBy": { "type": "string", "description": "Display name of the DJ or listener who submitted the current track." },
+        "nowPlayingNote": { "type": "string", "description": "Optional host or listener dedication note for the current track." },
+        "nowPlayingCoverTheme": { "type": "string", "enum": ["AMBER", "MIDNIGHT", "NEON", "SLATE"], "description": "Cover artwork theme identifier." },
+        "apkDownloadUrl": { "type": "string", "description": "Optional hosted HTTPS URL where users can download the Songmonkeytz APK." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "hostId", "hostName", "name", "tagline", "genre", "frequency",
+        "visibility", "onAir", "nowPlayingTrackId", "nowPlayingTitle",
+        "nowPlayingArtist", "nowPlayingAudioUrl", "nowPlayingSubmittedBy",
+        "nowPlayingNote", "nowPlayingCoverTheme", "createdAt", "updatedAt"
+      ]
+    },
+    "StationTrack": {
+      "title": "StationTrack",
+      "description": "A track in a station's broadcast queue or DJ library.",
+      "type": "object",
+      "properties": {
+        "stationId": { "type": "string", "description": "Parent station document ID." },
+        "hostId": { "type": "string", "description": "Denormalized station host UID." },
+        "visibility": { "type": "string", "enum": ["PUBLIC", "PRIVATE"], "description": "Denormalized visibility matching the parent station." },
+        "title": { "type": "string", "description": "Song title (1-100 chars)." },
+        "artist": { "type": "string", "description": "Artist or creator name (1-80 chars)." },
+        "genre": { "type": "string", "description": "Genre label (0-40 chars)." },
+        "audioUrl": { "type": "string", "description": "Optional HTTPS direct audio URL; empty for device-local files." },
+        "localSource": { "type": "boolean", "description": "True when the audio file is kept locally on the host device via SAF." },
+        "durationSec": { "type": "integer", "description": "Optional track duration in seconds (0-14400)." },
+        "sourceType": { "type": "string", "enum": ["DJ_OWN", "LISTENER_SUBMITTED"], "description": "Whether the track is the DJ's own song or a listener submission/request." },
+        "submittedByName": { "type": "string", "description": "Public handle of the uploader or requester." },
+        "submittedByUid": { "type": "string", "description": "UID of the uploader or requester." },
+        "dedicationNote": { "type": "string", "description": "Optional dedication or host intro note (0-200 chars)." },
+        "queueStatus": { "type": "string", "enum": ["QUEUED", "ON_AIR", "PLAYED", "LIBRARY"], "description": "Current broadcast state in the station deck." },
+        "coverTheme": { "type": "string", "enum": ["AMBER", "MIDNIGHT", "NEON", "SLATE"], "description": "Cover artwork theme identifier." },
+        "sortOrder": { "type": "integer", "description": "Queue ordering value (0-1000000)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "stationId", "hostId", "visibility", "title", "artist", "genre",
+        "audioUrl", "localSource", "durationSec", "sourceType",
+        "submittedByName", "submittedByUid", "dedicationNote", "queueStatus",
+        "coverTheme", "sortOrder", "createdAt", "updatedAt"
+      ]
+    },
+    "SongRequest": {
+      "title": "SongRequest",
+      "description": "A listener's song request or original song submission sent to a station host for broadcast review.",
+      "type": "object",
+      "properties": {
+        "stationId": { "type": "string", "description": "Target station document ID." },
+        "hostId": { "type": "string", "description": "Denormalized host DJ UID of the target station." },
+        "requesterId": { "type": "string", "description": "Immutable Firebase Auth UID of the listener." },
+        "requesterName": { "type": "string", "description": "Public listener handle (1-60 chars)." },
+        "title": { "type": "string", "description": "Requested or submitted song title (1-100 chars)." },
+        "artist": { "type": "string", "description": "Artist name (1-80 chars)." },
+        "genre": { "type": "string", "description": "Genre label (0-40 chars)." },
+        "audioUrl": { "type": "string", "description": "Optional HTTPS direct audio URL for playable song submissions." },
+        "requestType": { "type": "string", "enum": ["SONG_SUBMISSION", "SONG_REQUEST"], "description": "Submission with audio link or general song request." },
+        "dedicationNote": { "type": "string", "description": "Optional listener shout-out or dedication note (0-240 chars)." },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "AIRED", "DECLINED"], "description": "Moderation and broadcast status." },
+        "coverTheme": { "type": "string", "enum": ["AMBER", "MIDNIGHT", "NEON", "SLATE"], "description": "Cover artwork theme identifier." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "stationId", "hostId", "requesterId", "requesterName", "title", "artist",
+        "genre", "audioUrl", "requestType", "dedicationNote", "status",
+        "coverTheme", "createdAt", "updatedAt"
+      ]
+    },
+    "ListenerPresence": {
+      "title": "ListenerPresence",
+      "description": "Real-time heartbeat presence document tracking an actively tuned-in listener on a station.",
+      "type": "object",
+      "properties": {
+        "stationId": { "type": "string", "description": "Parent station document ID." },
+        "hostId": { "type": "string", "description": "Denormalized host DJ UID of the station." },
+        "userId": { "type": "string", "description": "Immutable Firebase Auth UID of the tuned-in listener." },
+        "displayName": { "type": "string", "description": "Public display handle of the listener (1-60 chars)." },
+        "hostSession": { "type": "boolean", "description": "True when the tuned-in session belongs to the station host." },
+        "listening": { "type": "boolean", "description": "True while the user is actively tuned in and listening." },
+        "joinedAt": { "type": "string", "format": "date-time", "description": "Server timestamp when the listener joined." },
+        "lastSeenAt": { "type": "string", "format": "date-time", "description": "Server timestamp of the latest active heartbeat." }
+      },
+      "required": [
+        "stationId", "hostId", "userId", "displayName",
+        "hostSession", "listening", "joinedAt", "lastSeenAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "An immutable live chat message exchanged between listeners and the station broadcaster.",
+      "type": "object",
+      "properties": {
+        "stationId": { "type": "string", "description": "Parent station document ID." },
+        "hostId": { "type": "string", "description": "Denormalized host DJ UID of the station." },
+        "visibility": { "type": "string", "enum": ["PUBLIC", "PRIVATE"], "description": "Denormalized visibility matching the parent station." },
+        "senderId": { "type": "string", "description": "Immutable Firebase Auth UID of the message author." },
+        "senderName": { "type": "string", "description": "Public display handle of the sender (1-60 chars)." },
+        "hostMessage": { "type": "boolean", "description": "True when sent by the station broadcaster." },
+        "messageText": { "type": "string", "description": "Chat message body (1-300 chars)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "stationId", "hostId", "visibility", "senderId",
+        "senderName", "hostMessage", "messageText", "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated DJ and listener preferences."
+    },
+    "/stations/{stationId}": {
+      "schema": { "$ref": "#/entities/Station" },
+      "description": "Internet radio stations with live now-playing state."
+    },
+    "/stations/{stationId}/tracks/{trackId}": {
+      "schema": { "$ref": "#/entities/StationTrack" },
+      "description": "Broadcast queue and DJ library tracks belonging to a station."
+    },
+    "/stations/{stationId}/requests/{requestId}": {
+      "schema": { "$ref": "#/entities/SongRequest" },
+      "description": "Listener song requests and submissions awaiting or processed by the station host."
+    },
+    "/stations/{stationId}/listeners/{listenerId}": {
+      "schema": { "$ref": "#/entities/ListenerPresence" },
+      "description": "Real-time listener heartbeat documents used to compute live listener counts."
+    },
+    "/stations/{stationId}/chatMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Live chat messages shared between listeners and the broadcaster."
+    }
+  }
+}
